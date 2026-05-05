@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rack Load Simulator - Fixed Version</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #0F172A; color: #F8FAFC; }
+        .slide-card { background: rgba(30, 41, 59, 0.5); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 1.5rem; padding: 2rem; }
+        .input-box { background: #0F172A; border: 1px solid #334155; border-radius: 0.5rem; padding: 0.5rem; color: white; width: 100%; outline: none; }
+        .input-box:focus { border-color: #3B82F6; }
+        input[type=range] { accent-color: #3B82F6; }
+    </style>
+</head>
+<body class="p-4 md:p-10">
+
+    <div class="max-w-7xl mx-auto">
+        <header class="mb-10 border-b border-slate-800 pb-6">
+            <h1 class="text-4xl font-black tracking-tighter mb-2 italic">RACK <span class="text-blue-500">LOAD</span> SIMULATOR</h1>
+            <p class="text-slate-500 font-bold text-xs uppercase tracking-widest">Fixed Math & Dynamic Scaling Version</p>
+        </header>
+
+        <!-- Configuration -->
+        <section class="slide-card mb-8 border-blue-500/20">
+            <h2 class="text-blue-400 font-bold uppercase text-[10px] mb-4 tracking-widest">⚙️ System Parameters</h2>
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                <div><label class="text-[10px] text-slate-500 font-bold">Floor Limit (T/m²)</label><input type="number" id="cfg-floor" value="3.0" step="0.1" class="input-box"></div>
+                <div><label class="text-[10px] text-slate-500 font-bold">Beam Width (mm)</label><input type="number" id="cfg-beam" value="2300" class="input-box"></div>
+                <div><label class="text-[10px] text-slate-500 font-bold">Post Width (mm)</label><input type="number" id="cfg-post" value="100" class="input-box"></div>
+                <div><label class="text-[10px] text-slate-500 font-bold">Depth (mm)</label><input type="number" id="cfg-depth" value="2350" class="input-box"></div>
+                <div><label class="text-[10px] text-slate-500 font-bold">Steel Wt. (kg)</label><input type="number" id="cfg-steel" value="500" class="input-box"></div>
+                <div><label class="text-[10px] text-slate-500 font-bold uppercase text-blue-400">Pals Per Level</label><input type="number" id="cfg-qty" value="4" class="input-box border-blue-500"></div>
+            </div>
+        </section>
+
+        <!-- Dashboard -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="slide-card text-center"><div class="text-slate-500 text-[10px] font-bold uppercase mb-2">Total Weight (Net)</div><div class="text-5xl font-black text-white" id="kpi-total">0 <span class="text-xl text-slate-500">kg</span></div></div>
+            <div class="slide-card text-center"><div class="text-slate-500 text-[10px] font-bold uppercase mb-2">Current UDL</div><div class="text-5xl font-black" id="kpi-udl">0.00 <span class="text-xl text-slate-500">T/m²</span></div></div>
+            <div class="slide-card text-center border-b-4 border-emerald-500"><div class="text-slate-500 text-[10px] font-bold uppercase mb-2">Max Pallet Weight</div><div class="text-5xl font-black text-emerald-500" id="kpi-safe">0 <span class="text-xl text-slate-500">kg</span></div></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Sliders -->
+            <div class="lg:col-span-1 slide-card">
+                <h3 class="text-blue-400 font-bold uppercase text-[10px] mb-6">Adjust Weight per Pallet (kg)</h3>
+                <div class="space-y-6" id="sliders">
+                    <div class="space-y-1"><div class="flex justify-between text-[10px] font-bold text-slate-500 uppercase"><span>Level 1</span><span id="v1" class="text-blue-400">0 kg</span></div><input type="range" id="l1" min="0" max="2500" value="821" class="w-full"></div>
+                    <div class="space-y-1"><div class="flex justify-between text-[10px] font-bold text-slate-500 uppercase"><span>Level 2</span><span id="v2" class="text-blue-400">0 kg</span></div><input type="range" id="l2" min="0" max="2500" value="821" class="w-full"></div>
+                    <div class="space-y-1"><div class="flex justify-between text-[10px] font-bold text-slate-500 uppercase"><span>Level 3</span><span id="v3" class="text-blue-400">0 kg</span></div><input type="range" id="l3" min="0" max="2500" value="821" class="w-full"></div>
+                    <div class="space-y-1"><div class="flex justify-between text-[10px] font-bold text-slate-500 uppercase"><span>Level 4</span><span id="v4" class="text-blue-400">0 kg</span></div><input type="range" id="l4" min="0" max="2500" value="821" class="w-full"></div>
+                    <div class="space-y-1"><div class="flex justify-between text-[10px] font-bold text-slate-500 uppercase"><span>Level 5</span><span id="v5" class="text-blue-400">0 kg</span></div><input type="range" id="l5" min="0" max="2500" value="821" class="w-full"></div>
+                </div>
+            </div>
+
+            <!-- Chart -->
+            <div class="lg:col-span-2 slide-card">
+                <div class="flex justify-between mb-4"><h3 class="text-slate-400 font-bold uppercase text-[10px]">Real-time Visualization</h3><div id="statusBadge" class="px-2 py-0.5 rounded text-[10px] font-black">SAFE</div></div>
+                <div class="h-[400px]"><canvas id="distChart"></canvas></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('distChart').getContext('2d');
+        const distChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Load Distribution Stack'],
+                datasets: [
+                    { label: 'L1', data: [0], backgroundColor: '#1E3A8A' },
+                    { label: 'L2', data: [0], backgroundColor: '#2563EB' },
+                    { label: 'L3', data: [0], backgroundColor: '#3B82F6' },
+                    { label: 'L4', data: [0], backgroundColor: '#60A5FA' },
+                    { label: 'L5', data: [0], backgroundColor: '#93C5FD' },
+                    { label: 'Structure', data: [0], backgroundColor: '#475569' }
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { position: 'right', labels: { color: '#94A3B8', font: { size: 10 } } } },
+                scales: {
+                    x: { stacked: true, grid: { display: false } },
+                    y: { stacked: true, beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#475569' } }
+                }
+            }
+        });
+
+        function update() {
+            const fLimit = parseFloat(document.getElementById('cfg-floor').value);
+            const bWidth = parseFloat(document.getElementById('cfg-beam').value);
+            const pWidth = parseFloat(document.getElementById('cfg-post').value);
+            const rDepth = parseFloat(document.getElementById('cfg-depth').value);
+            const sWeight = parseFloat(document.getElementById('cfg-steel').value);
+            const pQtyPerLevel = parseInt(document.getElementById('cfg-qty').value);
+
+            const l = [1,2,3,4,5].map(i => parseInt(document.getElementById('l'+i).value));
+            l.forEach((val, i) => document.getElementById(`v${i+1}`).innerText = val + ' kg');
+
+            const area = ((bWidth + pWidth) / 1000) * (rDepth / 1000);
+            const totalLoad = (l.reduce((a, b) => a + b) * pQtyPerLevel) + sWeight;
+            const udl = totalLoad / area;
+            const safeWeight = ((fLimit * 1000 * area) - sWeight) / (pQtyPerLevel * 5);
+
+            document.getElementById('kpi-total').innerHTML = `${Math.round(totalLoad).toLocaleString()} <span class="text-xl text-slate-500">kg</span>`;
+            document.getElementById('kpi-udl').innerHTML = `${(udl/1000).toFixed(2)} <span class="text-xl text-slate-500">T/m²</span>`;
+            document.getElementById('kpi-safe').innerHTML = `${Math.floor(safeWeight).toLocaleString()} <span class="text-xl text-slate-500">kg</span>`;
+
+            const isOver = (udl/1000) > fLimit;
+            document.getElementById('kpi-udl').style.color = isOver ? '#EF4444' : '#60A5FA';
+            document.getElementById('statusBadge').innerText = isOver ? '⚠️ OVERLOAD' : 'SAFE';
+            document.getElementById('statusBadge').className = `px-2 py-0.5 rounded text-[10px] font-black ${isOver ? 'bg-red-500/20 text-red-500' : 'bg-emerald-500/20 text-emerald-500'}`;
+
+            // Chart Update - ปรับให้แสดงน้ำหนักรวมของแต่ละชั้นจริง
+            l.forEach((val, i) => distChart.data.datasets[i].data[0] = val * pQtyPerLevel);
+            distChart.data.datasets[5].data[0] = sWeight;
+            
+            // ปรับ Dynamic Scale ให้เหมาะสมกับน้ำหนักที่กรอก
+            const maxVal = Math.max(totalLoad, (fLimit * 1000 * area));
+            distChart.options.scales.y.max = maxVal * 1.1;
+            distChart.update('none');
+        }
+
+        document.querySelectorAll('input').forEach(el => el.addEventListener('input', update));
+        update();
+    </script>
+</body>
+</html>
